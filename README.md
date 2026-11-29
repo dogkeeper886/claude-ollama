@@ -31,8 +31,8 @@ make install config
 
 `make` lists every target: `install`, `uninstall`, `config` and `check`.
 
-A first argument that starts with a letter or digit names the model, and the rest
-go to `claude`:
+A first argument that does not start with `-` names the model, and the rest go
+to `claude`:
 
 ```bash
 claude-ollama                                  # the model and size in your config
@@ -40,15 +40,20 @@ claude-ollama qwen3.8:27b                      # another model
 claude-ollama --context-length 32k -p "hi"     # another size, one question
 ```
 
-claude-ollama stops with a message in five cases:
+claude-ollama stops with a message in nine cases:
 
 - A setting is missing from the command line, the environment and the config file.
+- A line in the config file is malformed or names an unknown key.
+- `--context-length` has no value, or the context length is not a token count
+  like 65536 or 64k.
+- `claude`, `curl` or `jq` is missing.
 - `load.conf` is missing, or a line in it is malformed or names an unknown feature.
 - The server is unreachable.
 - The model is missing.
 - The model lacks tool support. Claude Code sends tool definitions on every
   request, and Ollama refuses them for such a model, so the message lists the
   server's models that support tools.
+- The server fails to create the copy.
 
 ## Settings
 
