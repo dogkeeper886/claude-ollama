@@ -63,3 +63,8 @@
   - purpose: Judge partitioning:
   - stale when: the review-partitioning skill is retired; Claude Code loads it until then
   - drifts when these change: none
+- path: .claude/skills/audit-docs/DOCS-MAP.template.md
+  - purpose: the entry shape map-docs.py creates DOCS-MAP.md from and checks each entry against
+  - stale when: the audit-docs skill is retired; map-docs.py reads it until then
+  - drifts when these change:
+    - .claude/skills/audit-docs/map-docs.py
