@@ -96,6 +96,31 @@ weights, so it costs only a few kilobytes of disk.
 - The copy keeps the weights it started from. After you pull a newer base model,
   run `ollama rm gemma4:26b-64k`, and the next launch builds the copy again.
 
+## Server settings
+
+Claude Code sends small side requests on the session's model. A side request can
+take the session's cached prompt, so the next turn reads the whole prompt again:
+15–17K tokens, about 2.5 minutes on a Tesla K80. The server also unloads a model
+after 5 idle minutes.
+
+claude-ollama only talks to the server, so these settings go on the server. For a
+systemd user service, put them in a drop-in such as
+`~/.config/systemd/user/ollama.service.d/claude-ollama.conf`, then run
+`systemctl --user daemon-reload && systemctl --user restart ollama`:
+
+```ini
+[Service]
+Environment=OLLAMA_KEEP_ALIVE=2h
+```
+
+| Setting | Effect |
+|---|---|
+| `OLLAMA_KEEP_ALIVE=2h` | Keeps the model loaded through a break. |
+| `OLLAMA_CACHE_RAM`, 4096 MiB by default in ollama37 | Saves the session's cache to host RAM before a side request overwrites it, and restores it on the next turn. |
+| `OLLAMA_NUM_PARALLEL=2` with `OLLAMA_MULTIUSER_CACHE=1` | Keeps side requests off the session's slot, for a model the saved copy can't restore, such as a recurrent one. Costs a second KV cache in GPU memory. |
+
+Measurements: dogkeeper886/ollama37#608 and #620.
+
 ## A session starts out of the box
 
 Claude Code reads your user setup in every session: the plugins, skills, MCP
