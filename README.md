@@ -93,11 +93,10 @@ weights, so it costs only a few kilobytes of disk.
 
 ## Server settings
 
-Claude Code sends small side requests on the session's model, and Ollama keeps one
-cache slot per model by default. A side request takes that slot, so the session's
-next turn reads its whole prompt again: 15–17K tokens, about 2.5 minutes on a Tesla
-K80. The server also unloads a model after 5 idle minutes, so the first turn after
-a break loads the model and reads the prompt again.
+Claude Code sends small side requests on the session's model. A side request can
+take the session's cached prompt, so the next turn reads the whole prompt again:
+15–17K tokens, about 2.5 minutes on a Tesla K80. The server also unloads a model
+after 5 idle minutes.
 
 claude-ollama only talks to the server, so these settings go on the server. For a
 systemd user service, put them in a drop-in such as
@@ -106,33 +105,16 @@ systemd user service, put them in a drop-in such as
 
 ```ini
 [Service]
-Environment=OLLAMA_NUM_PARALLEL=2
-Environment=OLLAMA_MULTIUSER_CACHE=1
 Environment=OLLAMA_KEEP_ALIVE=2h
 ```
 
-| Variable | Effect |
+| Setting | Effect |
 |---|---|
-| `OLLAMA_NUM_PARALLEL=2` | Gives each model a second cache slot, for the side requests. |
-| `OLLAMA_MULTIUSER_CACHE=1` | Sends a request that extends a slot to that slot, and any other request to the slot used least recently. Without it, a side request takes the slot whose start it shares: the session's. |
-| `OLLAMA_KEEP_ALIVE=2h` | Keeps the model loaded through a break. Pick a time longer than your usual gap. |
+| `OLLAMA_KEEP_ALIVE=2h` | Keeps the model loaded through a break. |
+| `OLLAMA_CACHE_RAM`, 4096 MiB by default in ollama37 | Saves the session's cache to host RAM before a side request overwrites it, and restores it on the next turn. |
+| `OLLAMA_NUM_PARALLEL=2` with `OLLAMA_MULTIUSER_CACHE=1` | Keeps side requests off the session's slot, for a model the saved copy can't restore, such as a recurrent one. Costs a second KV cache in GPU memory. |
 
-A 15–17K-token prompt, a side request, then the next turn, on ollama37 2.3.5 and a
-Tesla K80:
-
-| | `gemma4:26b-64k` | `ornith-1.5:35b-64k` |
-|---|---|---|
-| Next turn reads, one slot | 17,383 tokens, 2m32s | 15,836 tokens, 2m43s |
-| Next turn reads, two slots | 18 tokens, 0.9s | 1,244 tokens, 16s |
-| First read of the prompt, one slot → two | 2m29s → 2m38s | 2m42s → 2m53s |
-| GPU memory, one slot → two | 27.7 → 42.1 GB | 28.9 → 36.6 GB |
-
-- **Two side requests in a row still take the session's slot**, and its next turn
-  reads the whole prompt again.
-- **A second slot doubles the KV cache**, so `gemma4:26b-64k` spreads over four
-  dies instead of three. Each die holds its own 2.4 GiB compute buffer, and a full
-  read slows by about 6 %.
-- The server applies these settings to every model it loads.
+Measurements: dogkeeper886/ollama37#608 and #620.
 
 ## A session starts out of the box
 
